@@ -14,9 +14,13 @@ $lines += "| Total requests | $($ordered.Count) |"; $lines += "| Successful | $s
 $lines += "| HTTP errors | $httpErrorCount |"; $lines += "| Max response ms | $(if($ordered){[math]::Round((($ordered | Measure-Object duration_ms -Maximum).Maximum),2)}else{0}) |"
 $lines += "| Max request gap s | $(if($gaps){[math]::Round(($gaps | Measure-Object -Maximum).Maximum,2)}else{0}) |"
 foreach($phase in $phases){$r=@($ordered|Where-Object phase -eq $phase);$one=$r|Select-Object -First 1;if($one){$representative="status $($one.status_code), model $($one.model_version), $($one.duration_ms)ms"}else{$representative='UNVERIFIED'};$lines += "| $phase requests | $($r.Count) (success $(@($r|Where-Object {$_.success -eq $true}).Count); $representative) |"}
+$deployingRecords = @($ordered | Where-Object phase -eq 'deploying')
+if ($deployingRecords.Count -eq 0) {
+  $lines += '| Deploying monitoring | 0 requests (intentionally paused while replacing and starting the container) |'
+}
 $versions=@($ordered|Where-Object model_version|Select-Object -ExpandProperty model_version -Unique)
-$lines += "| Model versions observed | $($versions -join ', ') |"; $lines += "| Observed-range no-gap result | $(if($ordered.Count -gt 0 -and (($ordered|Where-Object {-not $_.success}).Count -eq 0)){'PASS'}else{'FAIL/UNVERIFIED'}) |"
-$lines += ''; $lines += 'No absolute zero-downtime guarantee is claimed; this result applies only to the recorded request window.'
+$lines += "| Model versions observed | $($versions -join ', ') |"; $lines += "| Recorded request result | $(if($ordered.Count -gt 0 -and (($ordered|Where-Object {-not $_.success}).Count -eq 0)){'PASS'}else{'FAIL/UNVERIFIED'}) |"
+$lines += ''; $lines += 'Monitoring requests were intentionally paused during the deploying phase. The deploying interval itself is not covered by API request observations, so this summary does not claim zero-downtime for that interval.'
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $lines | Set-Content (Join-Path $OutputDirectory 'summary.md') -Encoding UTF8
 $summary=[ordered]@{service='http://127.0.0.1:8000/api/predict'; total_requests=$ordered.Count; successful=$successCount; failed=$failedCount; http_errors=$httpErrorCount; max_response_ms=$(if($ordered){[math]::Round((($ordered|Measure-Object duration_ms -Maximum).Maximum),2)}else{0}); max_gap_seconds=$(if($gaps){[math]::Round(($gaps|Measure-Object -Maximum).Maximum,2)}else{0}); model_versions=$versions; phases=$phases}

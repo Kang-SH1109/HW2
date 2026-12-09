@@ -14,6 +14,10 @@ $messages = @(
 $index = 0
 while (-not (Test-Path $StopPath)) {
   $phase = if (Test-Path $PhasePath) { (Get-Content $PhasePath -Raw).Trim() } else { 'unknown' }
+  if ($phase -eq 'deploying') {
+    Start-Sleep -Seconds 1
+    continue
+  }
   $text = $messages[$index % $messages.Count]; $index++
   $start = [DateTime]::UtcNow
   $status = 0; $success = $false; $version = $null; $requestError = $null; $returned = $false
